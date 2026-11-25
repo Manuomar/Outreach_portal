@@ -26,32 +26,32 @@ const fmt_dur = (s) => {
 }
 
 const CALL_STATUS_META = {
-  completed:   { label: 'Completed',  color: '#15803d', bg: '#dcfce7' },
-  in_progress: { label: 'In Progress',color: '#1d4ed8', bg: '#dbeafe' },
-  ringing:     { label: 'Ringing',    color: '#d97706', bg: '#fef3c7' },
-  queued:      { label: 'Queued',     color: '#7c3aed', bg: '#ede9fe' },
-  failed:      { label: 'Failed',     color: '#dc2626', bg: '#fee2e2' },
-  busy:        { label: 'Busy',       color: '#ea580c', bg: '#ffedd5' },
-  no_answer:   { label: 'No Answer',  color: '#64748b', bg: '#f1f5f9' },
-  incomplete:  { label: 'Incomplete', color: '#9f1239', bg: '#ffe4e6' },
+  completed: { label: 'Completed', color: '#15803d', bg: '#dcfce7' },
+  in_progress: { label: 'In Progress', color: '#1d4ed8', bg: '#dbeafe' },
+  ringing: { label: 'Ringing', color: '#d97706', bg: '#fef3c7' },
+  queued: { label: 'Queued', color: '#7c3aed', bg: '#ede9fe' },
+  failed: { label: 'Failed', color: '#dc2626', bg: '#fee2e2' },
+  busy: { label: 'Busy', color: '#ea580c', bg: '#ffedd5' },
+  no_answer: { label: 'No Answer', color: '#64748b', bg: '#f1f5f9' },
+  incomplete: { label: 'Incomplete', color: '#9f1239', bg: '#ffe4e6' },
 }
 
 const INTEREST_META = {
-  hot:         { label: 'Hot 🔥',         color: '#b45309', bg: '#fef3c7' },
-  warm:        { label: 'Warm',           color: '#0369a1', bg: '#e0f2fe' },
-  interested:  { label: 'Interested',     color: '#15803d', bg: '#dcfce7' },
+  // hot:         { label: 'Hot 🔥',         color: '#b45309', bg: '#fef3c7' },
+  // warm:        { label: 'Warm',           color: '#0369a1', bg: '#e0f2fe' },
+  interested: { label: 'Interested', color: '#15803d', bg: '#dcfce7' },
   not_interested: { label: 'Not Interested', color: '#dc2626', bg: '#fee2e2' },
-  callback:    { label: 'Callback',       color: '#7c3aed', bg: '#ede9fe' },
-  unknown:     { label: 'Unknown',        color: '#64748b', bg: '#f1f5f9' },
+  callback: { label: 'Callback', color: '#7c3aed', bg: '#ede9fe' },
+  unknown: { label: 'Unknown', color: '#64748b', bg: '#f1f5f9' },
 }
 
 const WHO_ANSWERED_META = {
-  principal:   { label: 'Principal',  color: '#15803d' },
-  staff:       { label: 'Staff',      color: '#0369a1' },
-  student:     { label: 'Student',    color: '#7c3aed' },
-  it_head:     { label: 'IT Head',    color: '#d97706' },
-  no_answer:   { label: 'No Answer',  color: '#64748b' },
-  other:       { label: 'Other',      color: '#475569' },
+  principal: { label: 'Principal', color: '#15803d' },
+  staff: { label: 'Staff', color: '#0369a1' },
+  student: { label: 'Student', color: '#7c3aed' },
+  it_head: { label: 'IT Head', color: '#d97706' },
+  no_answer: { label: 'No Answer', color: '#64748b' },
+  other: { label: 'Other', color: '#475569' },
 }
 
 const StatusPill = ({ val, meta }) => {
@@ -101,10 +101,11 @@ const WhoAnsweredBadge = ({ who, answers }) => {
     )
   }
 
+  const speakerName = ansMap['actual_speaker_name'] || ansMap['speaker_name'] || ''
   if (normalized.includes('gatekeeper') || normalized.includes('pa') || normalized.includes('assistant')) {
     return (
       <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#d97706' }}>
-        PA / Assistant
+        PA / Assistant {speakerName ? `(${speakerName})` : ''}
       </span>
     )
   }
@@ -197,7 +198,7 @@ export default function CallHistory() {
         setRows(r.data || [])
         if (r.extraction_fields) setExtractionFields(r.extraction_fields)
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false))
   }, [interestFilter])
 
@@ -433,8 +434,8 @@ export default function CallHistory() {
             <SearchableSelect
               options={[
                 { value: '', label: 'All Interest' },
-                { value: 'hot', label: '🔥 Hot' },
-                { value: 'warm', label: '🌤 Warm' },
+                // { value: 'hot', label: '🔥 Hot' },
+                // { value: 'warm', label: '🌤 Warm' },
                 { value: 'interested', label: '✅ Interested' },
                 { value: 'not_interested', label: '❌ Not Interested' },
                 { value: 'callback', label: '🔁 Callback' },
@@ -736,21 +737,32 @@ export default function CallHistory() {
                         </td>
                         <td>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' }}>
-                            {Number(r.it_head_call_agreed) === 1 ? (
-                              <div>
-                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '13px', fontWeight: 600, color: '#15803d' }}>
-                                  <CheckCircle2 size={13} /> Meeting Agreed
-                                </div>
-                                {(r.it_head_call_date || r.it_head_call_raw) && (
-                                  <div style={{ fontSize: '10.5px', color: '#15803d', fontWeight: 500, marginTop: '1px' }}>
-                                    📅 {r.it_head_call_date ? fmtDate(r.it_head_call_date) : r.it_head_call_raw}
-                                    {r.it_head_call_time && ` ${fmtTime(r.it_head_call_time)}`}
+                            {(() => {
+                              const meetingAns = ansMap['meeting_scheduled'] || ansMap['it_head_call_agreed']
+                              const hasAgreedText = meetingAns && (String(meetingAns).toLowerCase().startsWith('yes') || String(meetingAns).toLowerCase().includes('scheduled') || String(meetingAns).toLowerCase().includes('agreed'))
+                              const isAgreed = Number(r.it_head_call_agreed) === 1 || Boolean(r.it_head_call_date) || hasAgreedText
+                              const isDeclined = !isAgreed && ((r.it_head_call_agreed !== null && r.it_head_call_agreed !== undefined && Number(r.it_head_call_agreed) === 0) || (meetingAns && (String(meetingAns).toLowerCase() === 'no' || String(meetingAns).toLowerCase().startsWith('no'))))
+
+                              if (isAgreed) {
+                                return (
+                                  <div>
+                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '13px', fontWeight: 600, color: '#15803d' }}>
+                                      <CheckCircle2 size={13} /> Meeting Agreed
+                                    </div>
+                                    {(r.it_head_call_date || r.it_head_call_raw || ansMap['meeting_date'] || ansMap['meeting_time']) && (
+                                      <div style={{ fontSize: '10.5px', color: '#15803d', fontWeight: 500, marginTop: '1px' }}>
+                                        📅 {r.it_head_call_date ? fmtDate(r.it_head_call_date) : (r.it_head_call_raw || ansMap['meeting_date'] || 'Scheduled')}
+                                        {r.it_head_call_time && ` ${fmtTime(r.it_head_call_time)}`}
+                                      </div>
+                                    )}
                                   </div>
-                                )}
-                              </div>
-                            ) : Number(r.it_head_call_agreed) === 0 ? (
-                              <span style={{ fontSize: '12px', color: '#dc2626', fontWeight: 600 }}>Meeting Declined</span>
-                            ) : null}
+                                )
+                              }
+                              if (isDeclined) {
+                                return <span style={{ fontSize: '12px', color: '#dc2626', fontWeight: 600 }}>Meeting Declined</span>
+                              }
+                              return <span style={{ color: '#cbd5e1', fontSize: 13 }}>—</span>
+                            })()}
 
                             {Number(r.call_transferred) === 1 && (
                               <div style={{

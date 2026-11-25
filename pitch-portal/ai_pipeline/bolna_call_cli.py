@@ -146,6 +146,18 @@ def start(lead_id, agent_id=None, from_phone_number=None):
             if effective_from:
                 effective_from = str(effective_from).strip()
 
+            # Fallback for core_solutions if not explicitly set on lead
+            lead_sector = lead.get("sector") or ""
+            core_solutions = lead.get("core_solutions") or ""
+            if not core_solutions and lead_sector:
+                try:
+                    c.execute("SELECT core_solutions FROM pitch_sectors WHERE name=%s OR code=%s LIMIT 1", (lead_sector, lead_sector))
+                    sec_row = c.fetchone()
+                    if sec_row and sec_row.get("core_solutions"):
+                        core_solutions = sec_row["core_solutions"]
+                except Exception:
+                    pass
+
             c.execute("INSERT INTO pitch_calls (lead_id, agent_id, bolna_agent_id, from_phone_number, call_status) VALUES (%s,%s,%s,%s,'queued')",
                       (lead_id, agent_db_id, target_agent_id, effective_from or None))
             call_id = c.lastrowid
@@ -158,6 +170,9 @@ def start(lead_id, agent_id=None, from_phone_number=None):
                 "contact_name": lead.get("contact_name") or "",
                 "organization": lead.get("organization") or "",
                 "designation": lead.get("designation") or "",
+                "sector": lead_sector,
+                "department": lead_sector,
+                "core_solutions": core_solutions or "",
                 "live_call_id": str(call_id),
                 "lead_id": str(lead_id),
             },
@@ -183,6 +198,14 @@ def start(lead_id, agent_id=None, from_phone_number=None):
         out({"success": ok, "call_id": call_id, "execution_id": exec_id,
              **({} if ok else {"error": f"Bolna API {r.status_code}: {body}"})})
     except Exception as e:
+        if call_id and conn:
+            try:
+                with conn.cursor() as c:
+                    c.execute("UPDATE pitch_calls SET call_status='failed', summary=%s WHERE id=%s",
+                              (f"Dialer Exception: {str(e)[:300]}", call_id))
+                conn.commit()
+            except Exception:
+                pass
         out({"success": False, "error": str(e)})
     finally:
         conn.close()
@@ -216,6 +239,14 @@ def sync(call_id):
         res = process_payload(data)
         out({"success": True, **res})
     except Exception as e:
+        if call_id and conn:
+            try:
+                with conn.cursor() as c:
+                    c.execute("UPDATE pitch_calls SET call_status='failed', summary=%s WHERE id=%s",
+                              (f"Dialer Exception: {str(e)[:300]}", call_id))
+                conn.commit()
+            except Exception:
+                pass
         out({"success": False, "error": str(e)})
 
 

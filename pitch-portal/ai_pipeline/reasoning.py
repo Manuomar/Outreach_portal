@@ -233,9 +233,9 @@ def _use_api_extractions(hints, transcript, now):
     # 1. Direct fields from Bolna API
     bolna_name = match_hint(hints, ["it_head_name", "it head name", "it head naam", "head name", "name", "naam"])
     bolna_phone = match_hint(hints, ["it_head_phone", "it head phone", "it head number", "phone", "number", "contact", "contact number", "mobile"])
-    bolna_agreed = match_hint(hints, ["it_head_call_agreed", "meeting agreed", "call agreed", "demo agreed", "agreed"])
-    bolna_date = match_hint(hints, ["it_head_call_date", "meeting date", "call date", "date", "tarikh", "it_head_call_date_text"])
-    bolna_time = match_hint(hints, ["it_head_call_time", "meeting time", "call time", "time", "samay"])
+    bolna_agreed = match_hint(hints, ["meeting_scheduled", "meeting scheduled", "it_head_call_agreed", "senior team meeting agreed", "meeting agreed", "call agreed", "demo agreed", "agreed"])
+    bolna_date = match_hint(hints, ["meeting_date", "meeting day / date", "meeting date", "it_head_call_date", "call date", "date", "tarikh", "it_head_call_date_text"])
+    bolna_time = match_hint(hints, ["meeting_time", "meeting time", "it_head_call_time", "call time", "time", "samay"])
     bolna_interest = match_hint(hints, ["interest_status", "interest level", "interest"])
     bolna_summary = match_hint(hints, ["call_summary", "call summary", "summary"])
 
@@ -285,15 +285,18 @@ def _use_api_extractions(hints, transcript, now):
     #         d = d or p_trans.get("date")
     #         tm = tm or p_trans.get("time")
 
-    # Agreement from API ONLY (no assumptions or auto-inference)
+    # Agreement evaluation from extracted fields
     agreed = None
     if bolna_agreed is not None:
-        agreed = True if str(bolna_agreed).lower() in ("yes", "true", "haan", "1") else (
-            False if str(bolna_agreed).lower() in ("no", "false", "nahi", "0") else None
-        )
-    # [DO NOT AUTO-INFER AGREED IF NOT RETURNED BY API]
-    # if agreed is None and (it_head_name or it_head_phone or d or tm):
-    #     agreed = True
+        ba_str = str(bolna_agreed).strip().lower()
+        if any(ba_str.startswith(k) for k in ("yes", "haan", "true", "1", "scheduled", "agreed")) or "yes" in ba_str or "scheduled" in ba_str or "agreed" in ba_str:
+            agreed = True
+        elif any(ba_str.startswith(k) for k in ("no", "nahi", "false", "0", "declined", "cancelled")):
+            agreed = False
+
+    # If valid date or time is scheduled and prospect hasn't explicitly declined, meeting is agreed
+    if agreed is None and (d or tm or bolna_date or bolna_time):
+        agreed = True
 
     # Interest status from API ONLY (no auto-inference)
     status = "unknown"
@@ -338,9 +341,17 @@ def _use_api_extractions(hints, transcript, now):
 
     summary = bolna_summary
 
+    speaker_name = match_hint(hints, ["actual_speaker_name", "speaker_name", "person_name"])
+    prospect_desig = match_hint(hints, ["prospect_designation", "designation", "contact_role", "role"])
+    dept_name = match_hint(hints, ["department_name", "department", "prospect_department", "dept"])
+
     return {
         "who_answered": who_answered,
-        "contact_role": match_hint(hints, ["contact_role", "role"]),
+        "actual_speaker_name": speaker_name,
+        "prospect_designation": prospect_desig,
+        "department_name": dept_name,
+        "speaker_relation": match_hint(hints, ["speaker_relation_to_contact", "speaker_relation"]),
+        "contact_role": prospect_desig or match_hint(hints, ["contact_role", "role"]),
         "interest_status": status,
         "interest_reason": interest_reason,
         "it_head_call_agreed": agreed,

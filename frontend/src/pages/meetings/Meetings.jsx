@@ -63,7 +63,7 @@ export default function Meetings() {
 
   // Filters
   const [search, setSearch] = useState('')
-  const [dateFilter, setDateFilter] = useState('upcoming')
+  const [dateFilter, setDateFilter] = useState('all')
 
   useEffect(() => {
     api.meetings()
@@ -78,7 +78,7 @@ export default function Meetings() {
   const stats = useMemo(() => {
     const total = rows.length
     const today = rows.filter(r => r.it_head_call_date === todayStr).length
-    const upcoming = rows.filter(r => r.it_head_call_date && r.it_head_call_date >= todayStr).length
+    const upcoming = rows.filter(r => r.it_head_call_date && r.it_head_call_date > todayStr).length
     const past = rows.filter(r => r.it_head_call_date && r.it_head_call_date < todayStr).length
     const noDate = rows.filter(r => !r.it_head_call_date).length
     return { total, today, upcoming, past, noDate }
@@ -108,7 +108,7 @@ export default function Meetings() {
           return false
         } else {
           if (dateFilter === 'today' && r.it_head_call_date !== todayStr) return false
-          if (dateFilter === 'upcoming' && r.it_head_call_date < todayStr) return false
+          if (dateFilter === 'upcoming' && r.it_head_call_date <= todayStr) return false
           if (dateFilter === 'past' && r.it_head_call_date >= todayStr) return false
         }
       }

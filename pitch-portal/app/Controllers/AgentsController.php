@@ -493,9 +493,9 @@ class AgentsController extends ApiController
                     if (!empty($updateFields['welcome_message'])) {
                         $agentWelcome = $updateFields['welcome_message'];
                     }
-                    // Ensure transcriber endpointing is 350ms so speech pauses don't cut off caller sentences prematurely
+                    // Ensure transcriber endpointing is 500ms so brief micro-pauses in speech don't cut off caller sentences prematurely
                     if (isset($tasks[0]['tools_config']['transcriber'])) {
-                        $tasks[0]['tools_config']['transcriber']['endpointing'] = 350;
+                        $tasks[0]['tools_config']['transcriber']['endpointing'] = 500;
                     }
                     // Decide agent type and rag_config / vector_store injection
                     if (!empty($resolvedRagIds)) {
@@ -809,7 +809,7 @@ class AgentsController extends ApiController
                             'stream' => true,
                             'encoding' => 'linear16',
                             'sampling_rate' => 16000,
-                            'endpointing' => 350,
+                            'endpointing' => 500,
                             'vad_threshold' => 0.5,
                         ],
                     ],

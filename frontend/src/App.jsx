@@ -16,6 +16,7 @@ import {
   EditAgent,
   ViewAgent,
   ManageKeys,
+  Sectors,
 } from './pages'
 
 function Protected({ children }) {
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/calls/:id" element={<CallDetail />} />
         <Route path="/call-history" element={<CallHistory />} />
         <Route path="/meetings" element={<Meetings />} />
+        <Route path="/sectors" element={<Sectors />} />
         <Route path="/keys" element={<ManageKeys />} />
         <Route path="/users" element={<Users />} />
       </Route>

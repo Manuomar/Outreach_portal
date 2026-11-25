@@ -73,16 +73,35 @@ const STATE_OPTIONS = [
 
 export default function Numbers() {
   const navigate = useNavigate()
+  const [sectorList, setSectorList] = useState(SECTORS)
+  const [sectorOptions, setSectorOptions] = useState(SECTOR_OPTIONS)
+
+  useEffect(() => {
+    api.sectors()
+      .then((res) => {
+        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+          const names = res.data.map((s) => s.name).filter(Boolean)
+          if (names.length > 0) {
+            setSectorList(names)
+            setSectorOptions([
+              { value: '', label: 'All Sectors' },
+              ...names.map((s) => ({ value: s, label: s })),
+            ])
+          }
+        }
+      })
+      .catch(() => {})
+  }, [])
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [stats, setStats] = useState(null)
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
-  const [queue, setQueue] = useState('pending')
+  const [queue, setQueue] = useState('')
   const [sector, setSector] = useState('')
   const [state, setState] = useState('')
   const [district, setDistrict] = useState('')
-  const [activeFilter, setActiveFilter] = useState('active') // 'active' (default) | 'disabled' | 'all'
+  const [activeFilter, setActiveFilter] = useState('all') // 'active' | 'disabled' | 'all' (default)
   const [page, setPage] = useState(1)
   const [edit, setEdit] = useState(null)
   const [err, setErr] = useState('')
@@ -253,7 +272,7 @@ export default function Numbers() {
             {/* Sector Filter   */}
             <div style={{ minWidth: '170px', flex: '0 1 auto' }}>
               <SearchableSelect
-                options={SECTOR_OPTIONS}
+                options={sectorOptions}
                 value={sector}
                 onChange={val => { setSector(val); setPage(1) }}
                 placeholder="All Sectors"
@@ -455,8 +474,8 @@ export default function Numbers() {
             <div>
               <label>Industry / Sector  </label>
               <SearchableSelect
-                options={SECTORS}
-                value={edit.sector || SECTORS[1]}
+                options={sectorList}
+                value={edit.sector || (sectorList[0] || '')}
                 onChange={val => setEdit({ ...edit, sector: val })}
                 placeholder="Select Sector"
                 searchPlaceholder="Search sector…"

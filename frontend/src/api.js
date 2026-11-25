@@ -5,6 +5,16 @@
  * 3. Local dev fallback: '/api' (proxied by Vite to local XAMPP Apache backend)
  */
 function resolveApiBase() {
+  if (typeof window !== 'undefined') {
+    const { hostname } = window.location
+
+    // LOCAL DEVELOPMENT (localhost or 127.0.0.1) — always use local XAMPP backend
+    // This overrides VITE_API_BASE so the built dist works on localhost too
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return 'http://localhost/outreach_portal/pitch-portal/public/api'
+    }
+  }
+
   if (import.meta.env.VITE_API_BASE) {
     return import.meta.env.VITE_API_BASE.replace(/\/+$/, '')
   }
@@ -300,6 +310,13 @@ export const api = {
   createExtractionField: (b) => req('POST', '/extraction-fields', b),
   updateExtractionField: (id, b) => req('PUT', `/extraction-fields/${id}`, b),
   deleteExtractionField: (id) => req('DELETE', `/extraction-fields/${id}`),
+
+  // Sectors / Departments (Domain-Specific Outreach)
+  sectors: (all = 0) => req('GET', `/sectors${all ? '?all=1' : ''}`),
+  sector: (id) => req('GET', `/sectors/${id}`),
+  createSector: (b) => req('POST', '/sectors', b),
+  updateSector: (id, b) => req('PUT', `/sectors/${id}`, b),
+  deleteSector: (id) => req('DELETE', `/sectors/${id}`),
 
   // Dashboard & Meetings
   stats: () => req('GET', '/stats'),

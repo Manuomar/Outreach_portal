@@ -29,22 +29,37 @@ class StatsController extends ApiController
         $completed = (int) $db->table('pitch_calls')->where('call_status', 'completed')->where('duration_sec >=', 10)->countAllResults();
         $busy = (int) $db->query("SELECT COUNT(*) n FROM pitch_calls WHERE call_status IN ('busy','ringing','no_answer') OR (call_status='completed' AND (duration_sec < 10 OR duration_sec IS NULL))")->getRow()->n;
         $incomplete = (int) $db->query("SELECT COUNT(*) n FROM pitch_calls WHERE call_status IN ('failed','incomplete')")->getRow()->n;
-        $pendingQueueQuery = $hasIsActive
-            ? "SELECT COUNT(*) n FROM pitch_leads WHERE is_active=1 AND id NOT IN (SELECT DISTINCT lead_id FROM pitch_calls WHERE call_status='completed' AND duration_sec >= 10)"
-            : "SELECT COUNT(*) n FROM pitch_leads WHERE id NOT IN (SELECT DISTINCT lead_id FROM pitch_calls WHERE call_status='completed' AND duration_sec >= 10)";
-        $pendingQueue = (int) $db->query($pendingQueueQuery)->getRow()->n;
 
         // Unique numbers (leads) that have had at least one successful call (>=10s)
         $completedNumbers = (int) $db->query(
             "SELECT COUNT(DISTINCT lead_id) n FROM pitch_calls WHERE call_status='completed' AND duration_sec >= 10"
         )->getRow()->n;
 
+        // If pitch_leads table is empty (leads were deleted/not imported),
+        // fall back to counting unique contacts from pitch_calls
+        if ($leads === 0 && $calls > 0) {
+            $leads = (int) $db->query("SELECT COUNT(DISTINCT lead_id) n FROM pitch_calls WHERE lead_id IS NOT NULL")->getRow()->n;
+            $activeLeads = $leads;
+        }
+
+        // Pending queue: leads not yet completed with a call >= 10s
+        // If pitch_leads is empty, calculate from calls: total unique contacts minus completed ones
+        if ($db->table('pitch_leads')->countAllResults() === 0 && $calls > 0) {
+            $totalUnique = (int) $db->query("SELECT COUNT(DISTINCT lead_id) n FROM pitch_calls WHERE lead_id IS NOT NULL")->getRow()->n;
+            $pendingQueue = max(0, $totalUnique - $completedNumbers);
+        } else {
+            $pendingQueueQuery = $hasIsActive
+                ? "SELECT COUNT(*) n FROM pitch_leads WHERE is_active=1 AND id NOT IN (SELECT DISTINCT lead_id FROM pitch_calls WHERE call_status='completed' AND duration_sec >= 10)"
+                : "SELECT COUNT(*) n FROM pitch_leads WHERE id NOT IN (SELECT DISTINCT lead_id FROM pitch_calls WHERE call_status='completed' AND duration_sec >= 10)";
+            $pendingQueue = (int) $db->query($pendingQueueQuery)->getRow()->n;
+        }
+
         $byInterest = $db->query('SELECT interest_status s, COUNT(*) n FROM pitch_calls WHERE interest_status IS NOT NULL GROUP BY interest_status')->getResultArray();
         $interest = [];
         foreach ($byInterest as $r) {
             $interest[$r['s']] = (int) $r['n'];
         }
-        $meetings = (int) $db->query('SELECT COUNT(*) n FROM pitch_calls WHERE it_head_call_agreed=1 AND it_head_call_date >= CURDATE()')->getRow()->n;
+        $meetings = (int) $db->query('SELECT COUNT(*) n FROM pitch_calls WHERE (it_head_call_agreed=1 OR it_head_call_date IS NOT NULL) AND it_head_call_date >= CURDATE()')->getRow()->n;
         $agentsCount = (int) $db->table('pitch_agents')->where('is_active', 1)->countAllResults();
         $accountsCount = (int) $db->table('pitch_bolna_accounts')->where('is_active', 1)->countAllResults();
         $callsToday = (int) $db->table('pitch_calls')->where('DATE(created_at)', date('Y-m-d'))->countAllResults();
@@ -72,10 +87,10 @@ class StatsController extends ApiController
     public function meetings()
     {
         $this->guard();
-        $rows = $this->db()->query("SELECT c.id call_id, c.it_head_name, c.it_head_phone, c.it_head_call_date, c.it_head_call_time, c.it_head_call_raw,
-                l.contact_name, l.phone, l.organization
+        $rows = $this->db()->query("SELECT c.id call_id, c.it_head_name, c.it_head_phone, c.it_head_call_date, c.it_head_call_time, c.it_head_call_raw, c.summary,
+                l.contact_name, l.phone, l.organization, l.designation
             FROM pitch_calls c JOIN pitch_leads l ON l.id=c.lead_id
-            WHERE c.it_head_call_agreed=1
+            WHERE c.it_head_call_agreed = 1 OR (c.it_head_call_date IS NOT NULL AND (c.it_head_call_agreed != 0 OR c.it_head_call_agreed IS NULL))
             ORDER BY (c.it_head_call_date IS NULL), c.it_head_call_date, c.it_head_call_time")->getResultArray();
         return $this->respond(['success' => true, 'data' => $rows]);
     }

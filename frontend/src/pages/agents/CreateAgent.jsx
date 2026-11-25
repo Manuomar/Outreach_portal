@@ -965,7 +965,7 @@ export default function CreateAgent() {
               <input
                 type="number"
                 min="0"
-                max="5000"
+                max="1000"
                 step="50"
                 value={welcomeMessageDelay}
                 onChange={e => setWelcomeMessageDelay(e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value, 10) || 0))}
@@ -1123,6 +1123,28 @@ export default function CreateAgent() {
                     Focus directly on one project (e.g. Panchayat Gateway) with grand problem, stats &amp; impact.
                   </div>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPitchMode('domain_specific')}
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    border: pitchMode === 'domain_specific' ? '2px solid #059669' : '1px solid #cbd5e1',
+                    background: pitchMode === 'domain_specific' ? '#ecfdf5' : '#fff',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: '13px', color: pitchMode === 'domain_specific' ? '#047857' : '#334155', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span>🏢 Domain / Sector Specific</span>
+                    {pitchMode === 'domain_specific' && <span style={{ fontSize: '10px', background: '#059669', color: '#fff', padding: '1px 6px', borderRadius: '4px' }}>Active</span>}
+                  </div>
+                  <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '4px', lineHeight: 1.4 }}>
+                    Pre-known sector se direct relevant pitch karega (Hinglish), bina department puche.
+                  </div>
+                </button>
               </div>
             </div>
 
@@ -1195,11 +1217,11 @@ export default function CreateAgent() {
                           fontWeight: 700,
                           padding: '1px 7px',
                           borderRadius: '4px',
-                          background: genResult.pitch_mode === 'consultative' ? '#ffedd5' : '#e0e7ff',
-                          color: genResult.pitch_mode === 'consultative' ? '#c2410c' : '#1e40af',
-                          border: genResult.pitch_mode === 'consultative' ? '1px solid #fed7aa' : '1px solid #c7d2fe'
+                          background: genResult.pitch_mode === 'domain_specific' ? '#ecfdf5' : (genResult.pitch_mode === 'consultative' ? '#ffedd5' : '#e0e7ff'),
+                          color: genResult.pitch_mode === 'domain_specific' ? '#047857' : (genResult.pitch_mode === 'consultative' ? '#c2410c' : '#1e40af'),
+                          border: genResult.pitch_mode === 'domain_specific' ? '1px solid #a7f3d0' : (genResult.pitch_mode === 'consultative' ? '1px solid #fed7aa' : '1px solid #c7d2fe')
                         }}>
-                          {genResult.pitch_mode === 'consultative' ? '🌐 Consultative Multi-Solution' : '🎯 Single Specific Project'}
+                          {genResult.pitch_mode === 'domain_specific' ? '🏢 Domain / Sector Specific' : (genResult.pitch_mode === 'consultative' ? '🌐 Consultative Multi-Solution' : '🎯 Single Specific Project')}
                         </span>
                       )}
                     </div>
@@ -1570,7 +1592,7 @@ export default function CreateAgent() {
         </div>
 
         {/* Card: Call Transfer to Human */}
-        <div style={cardStyle}>
+        {/* <div style={cardStyle}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <PhoneForwarded size={16} style={{ color: transferEnabled ? '#f26522' : '#64748b' }} />
@@ -1652,7 +1674,7 @@ export default function CreateAgent() {
               </div>
             </div>
           )}
-        </div>
+        </div> */}
 
         {/* Card 5: Extraction Fields — Category/Subcategory panel */}
         <ExtractionFieldsPanel

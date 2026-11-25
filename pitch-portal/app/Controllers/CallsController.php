@@ -193,8 +193,9 @@ class CallsController extends ApiController
         if (! $db->table('pitch_leads')->where('id', $leadId)->countAllResults()) {
             return $this->respond(['success' => false, 'error' => 'Please select a valid lead'], 422);
         }
-        $active = $db->query("SELECT id FROM pitch_calls WHERE lead_id=? AND call_status IN ('queued','ringing','in_progress')
-                              AND created_at > (NOW() - INTERVAL 15 MINUTE) LIMIT 1", [$leadId])->getRow();
+        // Only block if there is a genuinely live call currently ringing or in progress on the telephony line
+        $active = $db->query("SELECT id FROM pitch_calls WHERE lead_id=? AND call_status IN ('ringing','in_progress')
+                              AND created_at > (NOW() - INTERVAL 5 MINUTE) LIMIT 1", [$leadId])->getRow();
         if ($active) {
             return $this->respond(['success' => false, 'error' => 'A call is already active for this number (#' . $active->id . ')'], 409);
         }

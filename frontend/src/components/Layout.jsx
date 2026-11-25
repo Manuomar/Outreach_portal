@@ -17,6 +17,8 @@ import {
   Users as UsersIcon,
   History,
   KeyRound,
+  Briefcase,
+  Building2,
 } from 'lucide-react'
 import { api, auth } from '../api'
 
@@ -29,6 +31,7 @@ const TITLES = {
   '/agents/create': 'Create AI Voice Agent',
   '/meetings': 'Scheduled Meetings & Follow-ups',
   '/call-history': 'Call History Log',
+  '/sectors': 'Departments & Sectors',
   '/users': 'Team & User Management',
   '/keys': 'Manage API Keys (Bolna & Gemini)',
 }
@@ -37,6 +40,7 @@ const QUICK_LINKS = [
   { path: '/dashboard', label: 'Dashboard', sub: 'Overview & metrics', Icon: LayoutGrid },
   { path: '/numbers', label: 'All Numbers', sub: 'Contact directory', Icon: Phone },
   { path: '/numbers/add', label: 'Add Numbers', sub: 'Add single or bulk contacts', Icon: ListPlus },
+  { path: '/sectors', label: 'Departments & Sectors', sub: 'Predefined domains & pitch solutions', Icon: Building2 },
   { path: '/live-call', label: 'AI Live Call', sub: 'Manual & auto campaign calling', Icon: Radio },
   { path: '/agents', label: 'AI Agents', sub: 'Manage Bolna voice agents', Icon: Bot },
   { path: '/call-history', label: 'Call History', sub: 'All call logs & recordings', Icon: History },
@@ -50,9 +54,18 @@ export default function Layout() {
   const { pathname } = useLocation()
   const [currentUser, setCurrentUser] = useState(auth.user || { name: 'Admin Organizer', role: 'admin' })
   const [open, setOpen] = useState({
-    numbers: pathname.startsWith('/numbers'),
+    numbers: pathname.startsWith('/numbers') || pathname === '/sectors',
     ai: pathname === '/live-call' || pathname.startsWith('/calls') || pathname === '/call-history' || pathname.startsWith('/agents'),
   })
+
+  useEffect(() => {
+    if (pathname.startsWith('/numbers') || pathname === '/sectors') {
+      setOpen(o => ({ ...o, numbers: true }))
+    }
+    if (pathname === '/live-call' || pathname.startsWith('/calls') || pathname === '/call-history' || pathname.startsWith('/agents')) {
+      setOpen(o => ({ ...o, ai: true }))
+    }
+  }, [pathname])
   const [searchQ, setSearchQ] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const searchRef = useRef(null)
@@ -122,13 +135,9 @@ export default function Layout() {
             <LayoutGrid size={18} /> Dashboard
           </NavLink>
 
-          <NavLink to="/users" className="nav-item">
-            <UsersIcon size={18} /> Team &amp; Users
-          </NavLink>
-
           <button
             type="button"
-            className="nav-item"
+            className={'nav-item ' + (pathname.startsWith('/numbers') || pathname === '/sectors' ? 'group-active' : '')}
             onClick={() => setOpen(o => ({ ...o, numbers: !o.numbers }))}
           >
             <Phone size={18} /> Numbers Management
@@ -142,12 +151,15 @@ export default function Layout() {
               <NavLink to="/numbers/add" className="sub-item">
                 <ListPlus size={14} /> Add Numbers
               </NavLink>
+              <NavLink to="/sectors" className="sub-item">
+                <Building2 size={14} /> Departments &amp; Sectors
+              </NavLink>
             </div>
           )}
 
           <button
             type="button"
-            className={'nav-item ' + (pathname === '/live-call' || pathname === '/agents' ? 'group-active' : '')}
+            className={'nav-item ' + (pathname === '/live-call' || pathname.startsWith('/agents') || pathname === '/call-history' || pathname.startsWith('/calls') ? 'group-active' : '')}
             onClick={() => setOpen(o => ({ ...o, ai: !o.ai }))}
           >
             <Bot size={18} /> AI Calling
@@ -171,11 +183,13 @@ export default function Layout() {
             <CalendarClock size={18} /> Meetings
           </NavLink>
 
+          <NavLink to="/users" className="nav-item">
+            <UsersIcon size={18} /> Team &amp; Users
+          </NavLink>
+
           <NavLink to="/keys" className="nav-item">
             <KeyRound size={18} /> Manage Keys
           </NavLink>
-
-
         </nav>
 
         <div className="side-foot">

@@ -82,6 +82,13 @@ $routes->get('knowledgebase', 'AgentsController::listKnowledgebases');
         $routes->put('extraction-fields/(:num)', 'AgentTemplatesController::updateField/$1');
         $routes->delete('extraction-fields/(:num)', 'AgentTemplatesController::deleteField/$1');
 
+        // Sectors / Departments Management
+        $routes->get('sectors', 'SectorsController::index');
+        $routes->get('sectors/(:num)', 'SectorsController::show/$1');
+        $routes->post('sectors', 'SectorsController::create');
+        $routes->put('sectors/(:num)', 'SectorsController::update/$1');
+        $routes->delete('sectors/(:num)', 'SectorsController::delete/$1');
+
         // AI Prompt Generator (Gemini)
         $routes->post('generate-prompt', 'GeneratePromptController::generate');
         $routes->options('generate-prompt', 'GeneratePromptController::options');

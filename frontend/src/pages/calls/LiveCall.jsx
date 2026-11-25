@@ -87,8 +87,8 @@ const formatStatusText = (val) => {
 const formatInterestText = (val) => {
   if (!val) return '—'
   const map = {
-    hot: 'Hot 🔥',
-    warm: 'Warm',
+    // hot: 'Hot 🔥',
+    // warm: 'Warm',
     interested: 'Interested',
     not_interested: 'Not Interested',
     callback: 'Callback',
@@ -138,10 +138,11 @@ export function WhoAnsweredBadge({ who, answers = [] }) {
     )
   }
 
+  const speakerName = ansMap['actual_speaker_name'] || ansMap['speaker_name'] || ''
   if (normalized.includes('gatekeeper') || normalized.includes('pa') || normalized.includes('assistant')) {
     return (
       <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#d97706' }}>
-        PA / Assistant
+        PA / Assistant {speakerName ? `(${speakerName})` : ''}
       </span>
     )
   }

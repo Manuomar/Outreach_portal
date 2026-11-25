@@ -44,10 +44,26 @@ export default function AddNumbers() {
   const nav = useNavigate()
   const fileInputRef = useRef(null)
   const [tab, setTab] = useState('single')
+  const [sectorList, setSectorList] = useState(SECTORS)
   const [f, setF] = useState(EMPTY)
   const [bulk, setBulk] = useState('')
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
+
+  // Load dynamic sectors from DB
+  React.useEffect(() => {
+    api.sectors()
+      .then((res) => {
+        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+          const names = res.data.map((s) => s.name).filter(Boolean)
+          if (names.length > 0) {
+            setSectorList(names)
+            setF((prev) => ({ ...prev, sector: prev.sector || names[0] }))
+          }
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   // Excel / CSV File Import State
   const [uploadedFileName, setUploadedFileName] = useState('')
@@ -599,7 +615,7 @@ export default function AddNumbers() {
                     Industry / Sector
                   </label>
                   <SearchableSelect
-                    options={SECTORS}
+                    options={sectorList}
                     value={f.sector}
                     onChange={(val) => setF({ ...f, sector: val })}
                     placeholder="Select Sector"
