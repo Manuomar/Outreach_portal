@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Dev: /api → XAMPP Apache (http://localhost/pitch-portal/public)
+// Dev: /api → XAMPP Apache (http://localhost/outreach_portal/pitch-portal/public)
 // Prod: built into /outreach_portal/frontend/ subfolder on vdsai.com
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       proxy: {
         '/api': {
-          target: env.VITE_API_TARGET || 'http://localhost/pitch-portal/public',
+          target: env.VITE_API_TARGET || 'http://localhost/outreach_portal/pitch-portal/public',
           changeOrigin: true,
         },
       },

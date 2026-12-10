@@ -321,4 +321,11 @@ export const api = {
   // Dashboard & Meetings
   stats: () => req('GET', '/stats'),
   meetings: () => req('GET', '/meetings'),
+
+  // Advanced Reports & Analytics
+  reportFunnel: (p = {}) => req('GET', '/reports/funnel?' + new URLSearchParams(p)),
+  reportFunnelDrilldown: (type) => req('GET', `/reports/funnel-drilldown?type=${type}`),
+  reportActionQueue: (p = {}) => req('GET', '/reports/action-queue?' + new URLSearchParams(p)),
+  reportObjections: (p = {}) => req('GET', '/reports/objections?' + new URLSearchParams(p)),
+  reportTelephonyHealth: (p = {}) => req('GET', '/reports/telephony-health?' + new URLSearchParams(p)),
 }

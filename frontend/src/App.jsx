@@ -17,6 +17,11 @@ import {
   ViewAgent,
   ManageKeys,
   Sectors,
+  ReportsAnalysis,
+  ReportsLandscape,
+  ReportsActionQueue,
+  ReportsObjections,
+  ReportsNumberHealth,
 } from './pages'
 
 function Protected({ children }) {
@@ -40,6 +45,11 @@ export default function App() {
         <Route path="/calls/:id" element={<CallDetail />} />
         <Route path="/call-history" element={<CallHistory />} />
         <Route path="/meetings" element={<Meetings />} />
+        <Route path="/reports/analysis" element={<ReportsAnalysis />} />
+        <Route path="/reports/landscape" element={<ReportsLandscape />} />
+        <Route path="/reports/action-queue" element={<ReportsActionQueue />} />
+        <Route path="/reports/objections" element={<ReportsObjections />} />
+        <Route path="/reports/number-health" element={<ReportsNumberHealth />} />
         <Route path="/sectors" element={<Sectors />} />
         <Route path="/keys" element={<ManageKeys />} />
         <Route path="/users" element={<Users />} />

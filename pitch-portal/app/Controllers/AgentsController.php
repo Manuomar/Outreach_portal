@@ -493,9 +493,24 @@ class AgentsController extends ApiController
                     if (!empty($updateFields['welcome_message'])) {
                         $agentWelcome = $updateFields['welcome_message'];
                     }
-                    // Ensure transcriber endpointing is 500ms so brief micro-pauses in speech don't cut off caller sentences prematurely
+                    // Enhanced audio, noise filtering & latency optimizations (fast response, zero noise, steady human pacing)
                     if (isset($tasks[0]['tools_config']['transcriber'])) {
-                        $tasks[0]['tools_config']['transcriber']['endpointing'] = 500;
+                        $tasks[0]['tools_config']['transcriber']['endpointing'] = 400;
+                        $tasks[0]['tools_config']['transcriber']['vad_threshold'] = 0.68;
+                        $tasks[0]['tools_config']['transcriber']['noise_reduction'] = true;
+                        $tasks[0]['tools_config']['transcriber']['keywords'] = '4D:3,फोर-डी:3,RBSK:3,VDAI:3,BioSec:2';
+                    }
+                    if (isset($tasks[0]['task_config'])) {
+                        $tasks[0]['task_config']['incremental_delay'] = 100;
+                        $tasks[0]['task_config']['optimize_latency'] = true;
+                        $tasks[0]['task_config']['number_of_words_for_interruption'] = 2;
+                        $tasks[0]['task_config']['interruption_backoff_period'] = 150;
+                    }
+                    if (isset($tasks[0]['tools_config']['synthesizer'])) {
+                        $tasks[0]['tools_config']['synthesizer']['buffer_size'] = 120;
+                        if (isset($tasks[0]['tools_config']['synthesizer']['provider_config'])) {
+                            $tasks[0]['tools_config']['synthesizer']['provider_config']['speed'] = 0.91;
+                        }
                     }
                     // Decide agent type and rag_config / vector_store injection
                     if (!empty($resolvedRagIds)) {
@@ -760,7 +775,7 @@ class AgentsController extends ApiController
                         'backchanneling' => false,
                         'call_terminate' => 300,
                         'optimize_latency' => true,
-                        'incremental_delay' => 300,
+                        'incremental_delay' => 100,
                         'check_if_user_online' => true,
                         'hangup_after_silence' => 40,
                         'hangup_after_LLMCall' => true,
@@ -770,7 +785,8 @@ class AgentsController extends ApiController
                             'en' => 'Hello, are you still on the line?',
                             'hi' => 'Hello, क्या आप अभी भी लाइन पर हैं?',
                         ],
-                        'number_of_words_for_interruption' => 1,
+                        'number_of_words_for_interruption' => 2,
+                        'interruption_backoff_period' => 150,
                         'trigger_user_online_message_after' => 15,
                     ],
                     'tools_config' => [
@@ -791,13 +807,13 @@ class AgentsController extends ApiController
                             'provider' => 'elevenlabs',
                             'stream' => true,
                             'caching' => false,
-                            'buffer_size' => 220,
+                            'buffer_size' => 120,
                             'audio_format' => 'wav',
                             'provider_config' => [
                                 'model' => 'eleven_turbo_v2_5',
                                 'voice' => $voiceName,
                                 'voice_id' => $voiceId,
-                                'speed' => 1.0,
+                                'speed' => 0.91,
                                 'temperature' => 0.5,
                                 'similarity_boost' => 0.6,
                             ],
@@ -809,8 +825,11 @@ class AgentsController extends ApiController
                             'stream' => true,
                             'encoding' => 'linear16',
                             'sampling_rate' => 16000,
-                            'endpointing' => 500,
-                            'vad_threshold' => 0.5,
+                            'endpointing' => 400,
+                            'vad_threshold' => 0.68,
+                            'noise_reduction' => true,
+                            'keywords' => '4D:3,फोर-डी:3,RBSK:3,VDAI:3,BioSec:2',
+                            'noise_reduction' => true,
                         ],
                     ],
                 ],

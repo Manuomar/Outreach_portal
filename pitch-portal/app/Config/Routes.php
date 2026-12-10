@@ -108,5 +108,12 @@ $routes->get('knowledgebase', 'AgentsController::listKnowledgebases');
         // Dashboard & Analytics
         $routes->get('stats', 'StatsController::index');
         $routes->get('meetings', 'StatsController::meetings');
+
+        // Advanced Reports & Telephony Intelligence
+        $routes->get('reports/funnel', 'ReportsController::funnel');
+        $routes->get('reports/action-queue', 'ReportsController::actionQueue');
+        $routes->get('reports/objections', 'ReportsController::objections');
+        $routes->get('reports/funnel-drilldown', 'ReportsController::funnelDrilldown');
+        $routes->get('reports/telephony-health', 'ReportsController::telephonyHealth');
     });
 });

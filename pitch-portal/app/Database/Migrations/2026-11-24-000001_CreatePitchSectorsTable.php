@@ -177,6 +177,16 @@ class CreatePitchSectorsTable extends Migration
                 'created_at'     => $now,
                 'updated_at'     => $now,
             ],
+            [
+                'name'           => 'Insurance & Claims Processing',
+                'code'           => 'insurance_claims',
+                'description'    => 'Insurance Companies, TPAs, Claim Settlement Agencies, Brokers & Surveyors',
+                'core_solutions' => "1. AI OCR claim document & medical bill digitization\n2. Automated duplicate & fraud bill detection\n3. Integrated claim approval & surveyor tracking",
+                'sort_order'     => 13,
+                'is_active'      => 1,
+                'created_at'     => $now,
+                'updated_at'     => $now,
+            ],
         ];
 
         try {

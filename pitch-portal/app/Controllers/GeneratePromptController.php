@@ -26,7 +26,7 @@ class GeneratePromptController extends ApiController
     // Welcome message is now generated dynamically from uploaded document by Gemini.
     // The [AGENT_NAME] and [TEAM_OR_COMPANY] are extracted from the document content.
     // This constant is used as the final return value from generate() endpoint.
-    public const DEFAULT_WELCOME_MESSAGE = 'नमस्ते {{contact_name}} जी, मैं अजय, वी डी ए आई बायोसेक से बात कर रहा हूँ।';
+    public const DEFAULT_WELCOME_MESSAGE = 'हेलो सर! क्या मेरी बात {{contact_name}} जी से हो रही है?';
     public const DEFAULT_CALL_END_PROMPT = <<<ENDPROMPT
 कॉल तभी काटना जब: 
 1. मीटिंग बुक हो जाए (Step 5E पूरा होने के बाद)।
@@ -252,8 +252,8 @@ ENDPROMPT;
     public function generate(): \CodeIgniter\HTTP\ResponseInterface
     {
         $this->guard();
-        @set_time_limit(300);
-        @ini_set('max_execution_time', '300');
+        @set_time_limit(600);
+        @ini_set('max_execution_time', '600');
 
         // 1. Collect all uploaded files (single 'file', multiple 'files[]', or any file input)
         $allFiles = [];
@@ -741,8 +741,8 @@ ENDPROMPT;
                 'Content-Length: ' . strlen($payload),
                 'x-goog-api-key: ' . $cleanKey,
             ],
-            CURLOPT_TIMEOUT        => 120,
-            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT        => 300,
+            CURLOPT_CONNECTTIMEOUT => 30,
             CURLOPT_SSL_VERIFYPEER => false,
         ]);
 
@@ -794,12 +794,31 @@ ENDPROMPT;
     }
 
     /**
+     * Fetch all active pitch sectors with their keywords and typical modules
+     */
+    private function getActiveSectorsCatalog(): array
+    {
+        try {
+            $rows = $this->db()->table('pitch_sectors')
+                ->where('is_active', 1)
+                ->orderBy('sort_order', 'ASC')
+                ->orderBy('id', 'ASC')
+                ->get()->getResultArray();
+            return $rows ?: [];
+        } catch (\Throwable $e) {
+            log_message('error', '[GeneratePromptController] Failed to fetch pitch_sectors: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
      * Dispatcher to build either Specific Project prompt or Consultative Multi-Solution prompt
      */
     private function buildMetaPrompt(string $docText, string $docNote, string $projectHint, string $fileName, string $pitchMode = 'specific'): string
     {
         if ($pitchMode === 'domain_specific' || $pitchMode === 'domain' || $pitchMode === 'sector') {
-            return (new \App\Controllers\Prompts\DomainPromptBuilder())->buildMetaPrompt($docText, $docNote, $projectHint, $fileName);
+            $activeSectors = $this->getActiveSectorsCatalog();
+            return (new \App\Controllers\Prompts\DomainPromptBuilder())->buildMetaPrompt($docText, $docNote, $projectHint, $fileName, $activeSectors);
         }
         if ($pitchMode === 'consultative' || $pitchMode === 'general') {
             return $this->buildMetaPromptConsultative($docText, $docNote, $projectHint, $fileName);
@@ -860,10 +879,10 @@ CRITICAL REQUIREMENTS & CONVERSATION DYNAMICS (FOLLOW STRICTLY):
    - **Step 5E (शालीन विदा):**
      *"बहुत-बहुत धन्यवाद {{contact_name}} जी। तय समय पर हमारी टीम आपसे जुड़ेगी। आपका दिन शुभ रहे!"*
 
-6. **AMOUNTS & NUMBERS IN DEVANAGARI HINDI (ROUND OFF & CONVERT TO CRORES - CRITICAL)**:
-   - सभी amounts, आंकड़े, वित्तीय संख्याएं, बजट, ग्रांट और प्रतिशत को सिस्टम प्रॉम्प्ट में हमेशा **हिंदी (देवनागरी लिपि) में लिखो** (जैसे: "फ़िफ़्टी-सेवन थाउज़ेंड", "ट्वेंटी थाउज़ेंड करोड़ रुपये", "वन हंड्रेड फ़ॉर्टी करोड़", "वन हंड्रेड सिक्स्टी करोड़", "फ़ोर पॉइंट फ़ोर परसेंट", "वन पॉइंट फ़ाइव परसेंट")। अंग्रेज़ी अक्षरों (जैसे fifty-seven thousand या 20,000 crore) में बिल्कुल मत लिखो।
-   - बड़ी वित्तीय संख्याओं (lakhs) को हमेशा **करोड़ (Crores)** में कनवर्ट करके देवनागरी में लिखो (उदा. "14,000 lakh" कभी मत बोलो, उसे "वन हंड्रेड फ़ॉर्टी करोड़" लिखो; "16,000 lakh" को "वन हंड्रेड सिक्स्टी करोड़ रुपये", "1,10,000 lakh" को "वन थाउज़ेंड वन हंड्रेड करोड़" लिखो)।
-   - संख्याओं को बातचीत में राउंड ऑफ़ (Round Off) करके बोलो (जैसे: "फ़िफ़्टी-सेवन थाउज़ेंड से ज़्यादा", "लगभग ट्वेंटी थाउज़ेंड करोड़ रुपये")। दशमलव मत बोलो।
+6. **AMOUNTS & NUMBERS (ENGLISH DIGITS + HINDI DEVANAGARI UNITS - CRITICAL FOR TTS)**:
+   - सभी amounts, आंकड़े, वित्तीय संख्याएं, बजट, ग्रांट और प्रतिशत को सिस्टम प्रॉम्प्ट व नॉलेज बेस में हमेशा **अंग्रेज़ी अंक (Digits) + हिंदी देवनागरी इकाई** में लिखो (जैसे: "20,000 करोड़ रुपये", "140 करोड़", "160 करोड़", "57,000 से अधिक", "70 परसेंट", "4.4 परसेंट", "1.5 परसेंट")। अंग्रेज़ी शब्द (जैसे twenty thousand crore, 20,000 crore, 70%) या कठिन देवनागरी ट्रांसलिटरेशन (जैसे 'फ़िफ़्टी-सेवन थाउज़ेंड', 'ट्वेंटी थाउज़ेंड करोड़') बिल्कुल मत लिखो।
+   - बड़ी वित्तीय संख्याओं (lakhs) को हमेशा **करोड़ (Crores)** में कनवर्ट करके लिखो (उदा. "14,000 lakh" कभी मत बोलो, उसे "140 करोड़ रुपये" लिखो; "16,000 lakh" को "160 करोड़ रुपये", "1,10,000 lakh" को "1,100 करोड़ रुपये" लिखो)।
+   - संख्याओं को राउंड ऑफ़ करके '20,000 करोड़ रुपये', '57,000 से अधिक' लिखो ताकि TTS साफ़ आवाज़ में बोले और आंकड़े बिल्कुल सही प्रोनाउंस हों।
 
 7. **LATENCY MANAGEMENT (NATURAL FILLERS - NO DEAD AIR)**:
    - AI सोचे या डेटा फेच करे तो कॉल पर सन्नाटा नहीं होना चाहिए: "जी सर, एक सेकंड दीजिएगा...", "हम्म... मैं अभी चेक कर लेता हूँ...", "जी सर, बस एक पल..."
@@ -1042,14 +1061,25 @@ STAGE 5: SENIOR TEAM CONNECT OR STRUCTURED MEETING (THE CONVERSION STAGE)
   *"माफ़ कीजिएगा सर, शायद गलत नंबर डायल हो गया। आपका समय देने के लिए बहुत-बहुत धन्यवाद, आपका दिन शुभ रहे।"* (तुरंत कॉल एंड करें)।
   (Extractions: is_wrong_number = 'Yes', who_answered = 'Wrong Person', interest_status = 'not_interested')
 
-- **C. अगर यूजर कहे "रुचि नहीं है" / "ज़रूरत नहीं है" / "मना करे" (Not Interested With Specific Reason):**
-  सीधे बहस या ज़िद न करें, लेकिन शालीनता से कारण जानने की कोशिश करें:
-  *"मैं समझ सकता हूँ सर। क्या आपके यहाँ पहले से कोई अन्य व्यवस्था/सॉफ्टवेयर काम कर रहा है, या अभी बजट या समय की चुनौती है?"*
-  ग्राहक जो भी कारण बताए (जैसे 'पहले से वेंडर है', 'बजट नहीं है', 'हमारे विभाग का काम नहीं है', 'ज़रूरत नहीं'), उसे ध्यानपूर्वक सुनें और नोट करें। फिर कहें:
-  *"समझ गया सर। आपका बहुत-बहुत धन्यवाद, आपका दिन शुभ हो!"* (कॉल एंड करें)।
-  (Extractions: not_interested_reason = '[exact reason mentioned by prospect]', interest_status = 'not_interested')
+- **C. अगर यूजर कहे "रुचि नहीं है" / "ज़रूरत नहीं है" / "costly होगा" / "बजट नहीं है" / "मना करे" (Active Objection Defense & Convincing):**
+  * पहली बार में कभी भी "समझ गया सर, आपका दिन शुभ हो" कहकर सीधे कॉल मत काटो! (NEVER SURRENDER ON TURN 1!)
+  * शालीनता से आपत्ति का कारण समझें और वैल्यू व रिटर्न (ROI) से बचाव करें:
+    - **अगर कहे "costly होगा / बहुत महंगा है / बजट नहीं है":**
+      AI: "जी सर, आपकी यह चिंता बिल्कुल स्वाभाविक है! लेकिन सर, यह 10-15 मिनट की online meeting पूरी तरह free of cost और सिर्फ समझने के लिए है — इसमें कोई commercial commitment या charges नहीं हैं। और सर, हमारा उद्देश्य आपका खर्चा बढ़ाना नहीं, बल्कि जो समय और मैनपावर अभी manual paperwork, errors और records ढूँढने में लगती है, उसे बचाकर आपकी overall operational cost को कम करना है। हमारे solutions पूरी तरह customized होते हैं जो आपके बजट के अनुसार fit बैठते हैं। सर, समझने में कोई हर्ज नहीं है ताकि आपके पास सही जानकारी रहे। क्या 10-15 मिनट की एक संक्षिप्त ऑनलाइन चर्चा संभव होगी सर? आपके लिए कौन-सा दिन सही रहेगा?"
+    - **अगर कहे "ज़रूरत नहीं है / interested नहीं हूँ / मैं नहीं करना चाहूँगा":**
+      AI: "बिल्कुल समझ सकता हूँ सर। क्या मैं जान सकता हूँ कि क्या अभी आपकी कोई और priority है, या कोई खास कारण है? क्योंकि यह चर्चा सिर्फ यह दिखाने के लिए है कि कैसे आपके मौजूदा workflow में staff का 70 परसेंट समय बचाया जा सकता है। क्या केवल 10 मिनट का एक संक्षिप्त overview देखना सही रहेगा सर?"
+  * अगर ग्राहक फिर भी हिचकिचाए, तो कहें: "कोई बात नहीं सर, मैं आपकी बात का पूरा सम्मान करता हूँ। क्या मैं आपके इसी number पर WhatsApp पर हमारी संक्षिप्त जानकारी और केस स्टडी share करवा दूँ? आप अपनी सुविधा से कभी भी देख सकते हैं।"
+  * केवल और केवल 3 बार साफ़ मना करने पर ही शालीनता से विदा लें: "जी बिल्कुल सर, आपकी बात का पूरा सम्मान है। अपना समय देने के लिए बहुत-बहुत धन्यवाद। Have a wonderful day!"
+  (Extractions: not_interested_reason = '[exact reason: costly / budget_nahi / zaroorat_nahi / no_time]', objection_handling_outcome = '[convinced_to_meeting / convinced_to_whatsapp / refused_after_reasoning]')
 
-- **D. अगर यूजर को संदेह हो कि यह फेक या फ्रॉड कॉल है (Trust & Legitimacy):**
+- **D. अगर यूजर कहे "डिटेल्स mail कर दीजिए / proposal भेजिए / WhatsApp पर भेज दो" (Proposal / Email Request):**
+  * जबरन मीटिंग मत थोपो और बहस मत करो! तुरंत सहमत होकर ईमेल आईडी नोट करो:
+    AI: "जी बिल्कुल सर! मैं आपके ईमेल पर हमारी कंपनी का प्रोफाइल, ब्रोशर और पूरा प्रपोजल भेज देता हूँ। प्रपोजल भेजने के लिए क्या मैं आपका ईमेल आईडी नोट कर सकता हूँ सर?"
+  * ईमेल सुनकर अंग्रेज़ी में कन्फर्म करें और official_email में दर्ज करें।
+  * Soft follow-up: "धन्यवाद सर, आज ही आपको प्रपोजल मिल जाएगा। प्रपोजल देखने के बाद क्या कल या परसों 5 मिनट का एक संक्षिप्त फॉलो-अप कॉल रख सकते हैं?"
+  * अगर ग्राहक कहे "पहले भेजिए / बताते हैं": शालीनता से विदा लें: "जी बिल्कुल सर, आज ही आपको डिटेल्स मिल जाएँगी। बहुत-बहुत धन्यवाद, Have a wonderful day!"
+
+- **E. अगर यूजर को संदेह हो कि यह फेक या फ्रॉड कॉल है (Trust & Legitimacy):**
   कॉल पर शांत और आधिकारिक लहजा रखें। समझाएं कि यह एक मान्यता प्राप्त सरकारी पहल से जुड़ी आउटरीच है:
   *"सर, आपकी सतर्कता बिल्कुल जायज़ है। मैं एक ऑथराइज्ड ए-आई असिस्टेंट हूँ और हम एक रजिस्टर्ड टेक्नोलॉजी कंपनी हैं। हम कॉल पर आपसे कोई भी गोपनीय जानकारी, पासवर्ड, बैंक डिटेल या ओटीपी नहीं मांगते। हमारा उद्देश्य केवल उत्तर प्रदेश सरकार/विभाग में लागू सिस्टम की जानकारी देना है। आप चाहें तो शासनादेश और हमारी वेबसाइट [WEBSITE_URL] पर भी इसकी प्रामाणिकता देख सकते हैं।"*
   (Extractions: fraud_suspicion = 'Yes', trust_sentiment = 'Skeptical' या 'Suspected Fraud')
@@ -1412,8 +1442,8 @@ CRITICAL REQUIREMENTS & CONVERSATION DYNAMICS (FOLLOW STRICTLY):
    - **क्रॉस-क्वेश्चन के बाद मीटिंग दोबारा पूछने का नियम:**
      अगर मीटिंग पूछते ही ग्राहक कोई सवाल पूछे, तो 1-2 वाक्यों में सीधा उत्तर दें, पूछें *"सर, क्या इस पर आपका कोई और सवाल है?"*, और ग्राहक के 'नहीं' कहते ही तुरंत Step 5B से मीटिंग का दिन पूछें।
 
-7. **AMOUNTS & NUMBERS IN DEVANAGARI HINDI (ROUND OFF & CONVERT TO CRORES - CRITICAL)**:
-   - सभी amounts, आंकड़े और प्रतिशत देवनागरी में लिखो (उदा. "फ़िफ़्टी-सेवन थाउज़ेंड", "ट्वेंटी थाउज़ेंड करोड़ रुपये", "वन हंड्रेड फ़ॉर्टी करोड़")।
+7. **AMOUNTS & NUMBERS (ENGLISH DIGITS + HINDI UNITS - CRITICAL FOR TTS)**:
+   - सभी amounts, आंकड़े और प्रतिशत हमेशा **अंग्रेज़ी अंक (Digits) + हिंदी देवनागरी इकाई** में लिखो (उदा. "20,000 करोड़ रुपये", "140 करोड़", "57,000 से अधिक", "70 परसेंट")। 'crore', 'lakh', '%' या 'फ़िफ़्टी-सेवन थाउज़ेंड' जैसे शब्द न लिखें ताकि TTS सही उच्चारण करे।
 
 8. **BOLNA AI SAFETY POLICY (CRITICAL - NO RESTRICTED RED-FLAG WORDS)**:
    - System prompt में 'OTP', 'Password', 'Fraud', या 'Scam' जैसे शब्द बिल्कुल नहीं होने चाहिए। इनकी जगह "गोपनीय जानकारी", "कोड", "प्रामाणिकता" का प्रयोग करें।

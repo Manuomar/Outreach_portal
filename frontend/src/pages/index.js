@@ -13,3 +13,10 @@ export { default as EditAgent } from './agents/EditAgent.jsx'
 export { default as ViewAgent } from './agents/ViewAgent.jsx'
 export { default as ManageKeys } from './keys/ManageKeys.jsx'
 export { default as Sectors } from './sectors/Sectors.jsx'
+
+// Advanced Reports & Analytics
+export { default as ReportsAnalysis } from './reports/ReportsAnalysis.jsx'
+export { default as ReportsLandscape } from './reports/ReportsLandscape.jsx'
+export { default as ReportsActionQueue } from './reports/ReportsActionQueue.jsx'
+export { default as ReportsObjections } from './reports/ReportsObjections.jsx'
+export { default as ReportsNumberHealth } from './reports/ReportsNumberHealth.jsx'

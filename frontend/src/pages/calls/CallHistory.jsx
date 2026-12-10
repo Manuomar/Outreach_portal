@@ -297,9 +297,9 @@ export default function CallHistory() {
   // Derived stats
   const stats = useMemo(() => {
     const total = rows.length
-    const completed = rows.filter(r => r.call_status === 'completed' && Number(r.duration_sec) > 10).length
+    const completed = rows.filter(r => r.call_status === 'completed' && Number(r.duration_sec) >= 10).length
     const failed = rows.filter(r => ['failed', 'busy', 'no_answer', 'incomplete'].includes(r.call_status)).length
-    const demo = rows.filter(r => Number(r.it_head_call_agreed) === 1).length
+    const demo = rows.filter(r => Number(r.it_head_call_agreed) === 1 || Boolean(r.it_head_call_date)).length
     const rate = total ? Math.round(completed * 100 / total) : 0
     return { total, completed, failed, demo, rate }
   }, [rows])
@@ -315,8 +315,8 @@ export default function CallHistory() {
       }
       if (statusFilter && r.call_status !== statusFilter) return false
       if (interestFilter && r.interest_status !== interestFilter) return false
-      if (demoFilter === 'yes' && Number(r.it_head_call_agreed) !== 1) return false
-      if (demoFilter === 'no' && Number(r.it_head_call_agreed) === 1) return false
+      if (demoFilter === 'yes' && !(Number(r.it_head_call_agreed) === 1 || Boolean(r.it_head_call_date))) return false
+      if (demoFilter === 'no' && (Number(r.it_head_call_agreed) === 1 || Boolean(r.it_head_call_date))) return false
       if (whoFilter) {
         if (whoFilter === 'wrong_person') {
           const ansMap = {}
@@ -337,9 +337,9 @@ export default function CallHistory() {
       }
 
       // Metric card quick filter
-      if (metricSel === 'completed' && !(r.call_status === 'completed' && Number(r.duration_sec) > 10)) return false
+      if (metricSel === 'completed' && !(r.call_status === 'completed' && Number(r.duration_sec) >= 10)) return false
       if (metricSel === 'failed' && !['failed', 'busy', 'no_answer', 'incomplete'].includes(r.call_status)) return false
-      if (metricSel === 'demo' && Number(r.it_head_call_agreed) !== 1) return false
+      if (metricSel === 'demo' && !(Number(r.it_head_call_agreed) === 1 || Boolean(r.it_head_call_date))) return false
 
       return true
     })

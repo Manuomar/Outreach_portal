@@ -78,14 +78,17 @@ class SectorsController extends ApiController
 
         $now = date('Y-m-d H:i:s');
         $data = [
-            'name'           => $name,
-            'code'           => $code,
-            'description'    => trim((string)($b['description'] ?? '')),
-            'core_solutions' => trim((string)($b['core_solutions'] ?? '')),
-            'sort_order'     => (int)($b['sort_order'] ?? 0),
-            'is_active'      => isset($b['is_active']) ? (int)(bool)$b['is_active'] : 1,
-            'created_at'     => $now,
-            'updated_at'     => $now,
+            'name'                     => $name,
+            'code'                     => $code,
+            'department_type'          => trim((string)($b['department_type'] ?? 'Private & Enterprise')),
+            'description'              => trim((string)($b['description'] ?? '')),
+            'core_solutions'           => trim((string)($b['core_solutions'] ?? '')),
+            'keywords'                 => trim((string)($b['keywords'] ?? '')),
+            'typical_software_modules' => trim((string)($b['typical_software_modules'] ?? '')),
+            'sort_order'               => (int)($b['sort_order'] ?? 0),
+            'is_active'                => isset($b['is_active']) ? (int)(bool)$b['is_active'] : 1,
+            'created_at'               => $now,
+            'updated_at'               => $now,
         ];
 
         $this->db()->table('pitch_sectors')->insert($data);
@@ -124,12 +127,24 @@ class SectorsController extends ApiController
             $fields['code'] = trim((string)$b['code']);
         }
 
+        if (isset($b['department_type'])) {
+            $fields['department_type'] = trim((string)$b['department_type']);
+        }
+
         if (isset($b['description'])) {
             $fields['description'] = trim((string)$b['description']);
         }
 
         if (isset($b['core_solutions'])) {
             $fields['core_solutions'] = trim((string)$b['core_solutions']);
+        }
+
+        if (isset($b['keywords'])) {
+            $fields['keywords'] = trim((string)$b['keywords']);
+        }
+
+        if (isset($b['typical_software_modules'])) {
+            $fields['typical_software_modules'] = trim((string)$b['typical_software_modules']);
         }
 
         if (isset($b['sort_order'])) {

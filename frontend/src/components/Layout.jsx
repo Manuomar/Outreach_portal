@@ -19,6 +19,10 @@ import {
   KeyRound,
   Briefcase,
   Building2,
+  BarChart3,
+  TrendingUp,
+  ShieldAlert,
+  Activity,
 } from 'lucide-react'
 import { api, auth } from '../api'
 
@@ -32,6 +36,11 @@ const TITLES = {
   '/meetings': 'Scheduled Meetings & Follow-ups',
   '/call-history': 'Call History Log',
   '/sectors': 'Departments & Sectors',
+  '/reports/analysis': 'Conversion & Funnel Analysis',
+  '/reports/landscape': 'Prospect Landscape & Software Intelligence',
+  '/reports/action-queue': 'Action Pipeline & Follow-ups',
+  '/reports/objections': 'Objection & Rejection Intelligence',
+  '/reports/number-health': 'Number Health & Spam Risk Monitor',
   '/users': 'Team & User Management',
   '/keys': 'Manage API Keys (Bolna & Gemini)',
 }
@@ -45,6 +54,11 @@ const QUICK_LINKS = [
   { path: '/agents', label: 'AI Agents', sub: 'Manage Bolna voice agents', Icon: Bot },
   { path: '/call-history', label: 'Call History', sub: 'All call logs & recordings', Icon: History },
   { path: '/meetings', label: 'Meetings', sub: 'Scheduled meetings & follow-ups', Icon: CalendarClock },
+  { path: '/reports/analysis', label: 'Conversion Analysis', sub: 'Funnel & sector conversion rates', Icon: TrendingUp },
+  { path: '/reports/landscape', label: 'Prospect Landscape', sub: 'Operational modes & software intelligence', Icon: Building2 },
+  { path: '/reports/action-queue', label: 'Action Pipeline', sub: 'meetings, proposals & callbacks', Icon: CalendarClock },
+  { path: '/reports/objections', label: 'Objection Intelligence', sub: 'Rejection root causes & grouping', Icon: ShieldAlert },
+  { path: '/reports/number-health', label: 'Number Health & Spam', sub: 'Carrier drop-offs & spam monitor', Icon: Activity },
   { path: '/keys', label: 'Manage Keys', sub: 'Bolna & Gemini credentials', Icon: KeyRound },
   { path: '/users', label: 'Team & Users', sub: 'Manage team accounts', Icon: UsersIcon },
 ]
@@ -56,6 +70,7 @@ export default function Layout() {
   const [open, setOpen] = useState({
     numbers: pathname.startsWith('/numbers') || pathname === '/sectors',
     ai: pathname === '/live-call' || pathname.startsWith('/calls') || pathname === '/call-history' || pathname.startsWith('/agents'),
+    reports: pathname.startsWith('/reports'),
   })
 
   useEffect(() => {
@@ -64,6 +79,9 @@ export default function Layout() {
     }
     if (pathname === '/live-call' || pathname.startsWith('/calls') || pathname === '/call-history' || pathname.startsWith('/agents')) {
       setOpen(o => ({ ...o, ai: true }))
+    }
+    if (pathname.startsWith('/reports')) {
+      setOpen(o => ({ ...o, reports: true }))
     }
   }, [pathname])
   const [searchQ, setSearchQ] = useState('')
@@ -100,7 +118,7 @@ export default function Layout() {
     : (TITLES[pathname] || 'Portal')
 
   const logout = () => {
-    api.logout().catch(() => {})
+    api.logout().catch(() => { })
     auth.clear()
     nav('/login')
   }
@@ -182,6 +200,34 @@ export default function Layout() {
           <NavLink to="/meetings" className="nav-item">
             <CalendarClock size={18} /> Meetings
           </NavLink>
+
+          <button
+            type="button"
+            className={'nav-item ' + (pathname.startsWith('/reports') ? 'group-active' : '')}
+            onClick={() => setOpen(o => ({ ...o, reports: !o.reports }))}
+          >
+            <BarChart3 size={18} /> Reports &amp; Analytics
+            <ChevronDown size={16} className={'chev ' + (open.reports ? 'up' : '')} />
+          </button>
+          {open.reports && (
+            <div className="sub">
+              <NavLink to="/reports/analysis" className="sub-item">
+                <TrendingUp size={14} /> Conversion &amp; Funnel
+              </NavLink>
+              <NavLink to="/reports/landscape" className="sub-item">
+                <Building2 size={14} /> Prospect Landscape
+              </NavLink>
+              <NavLink to="/reports/action-queue" className="sub-item">
+                <CalendarClock size={14} /> Action Pipeline
+              </NavLink>
+              <NavLink to="/reports/objections" className="sub-item">
+                <ShieldAlert size={14} /> Objection Intelligence
+              </NavLink>
+              <NavLink to="/reports/number-health" className="sub-item">
+                <Activity size={14} /> Number Health &amp; Spam
+              </NavLink>
+            </div>
+          )}
 
           <NavLink to="/users" className="nav-item">
             <UsersIcon size={18} /> Team &amp; Users
