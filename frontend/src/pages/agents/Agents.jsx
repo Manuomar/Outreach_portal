@@ -321,6 +321,12 @@ export default function Agents() {
       const res = await api.uploadKnowledgebase(fd, accountId || null)
       const d = res.data || res
       setPdfUploadMsg({ type: 'success', text: `Uploaded ${d.file_name}! RAG ID: ${d.rag_id} (${d.status})` })
+      if (d.rag_id && editAgent) {
+        setEditRagIds(prev => [...new Set([...prev, d.rag_id])])
+        api.knowledgebases(accountId || null)
+          .then(r => setEditRagKbs(Array.isArray(r.data) ? r.data : []))
+          .catch(() => {})
+      }
     } catch (err) {
       setPdfUploadMsg({ type: 'error', text: err.message || 'Upload failed' })
     } finally { setUploadingPdf(false) }
@@ -1082,7 +1088,16 @@ export default function Agents() {
                   </div>
                   <div>
                     <label style={labelStyle}>Bolna Account</label>
-                    <SearchableSelect options={accountOptions} value={editAccountId} onChange={setEditAccountId} placeholder="Select Bolna Account..." />
+                    <SearchableSelect options={accountOptions} value={editAccountId} onChange={val => {
+                      setEditAccountId(val)
+                      setEditRagIds([])
+                      setPdfUploadMsg(null)
+                      setLoadingEditKbs(true)
+                      api.knowledgebases(val || null)
+                        .then(res => setEditRagKbs(Array.isArray(res.data) ? res.data : []))
+                        .catch(() => setEditRagKbs([]))
+                        .finally(() => setLoadingEditKbs(false))
+                    }} placeholder="Select Bolna Account..." />
                   </div>
                 </div>
 

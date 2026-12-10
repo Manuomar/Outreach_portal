@@ -76,10 +76,184 @@ class AgentsController extends ApiController
     }
 
     /**
+     * Validate that every RAG Knowledge Base ID exists on the target Bolna account
+     * and is not failed or still processing. Returns an error message or null if valid
+     * (or if the KB listing endpoint is unreachable so agent creation is not falsely blocked).
+     */
+    private function validateRagIdsForConfig(array $bolnaCfg, array $ragIds): ?string
+    {
+        if (empty($ragIds) || empty($bolnaCfg['api_key'])) {
+            return null;
+        }
+
+        $ch = curl_init(rtrim($bolnaCfg['base_url'], '/') . '/knowledgebase/all');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $bolnaCfg['api_key']],
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_SSL_VERIFYPEER => false,
+        ]);
+        $res  = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err  = curl_error($ch);
+        curl_close($ch);
+
+        log_message('info', "validateRagIdsForConfig GET /knowledgebase/all => HTTP {$code}" . ($err ? " curlErr={$err}" : '') . ', body=' . mb_substr((string)$res, 0, 500));
+
+        if ($code === 200 && $res) {
+            $decoded = json_decode($res, true);
+            $list = is_array($decoded) ? ($decoded['data'] ?? $decoded['knowledgebases'] ?? $decoded) : null;
+            if (is_array($list)) {
+                $kbById = [];
+                foreach ($list as $item) {
+                    if (is_array($item) && !empty($item['rag_id'])) {
+                        $kbById[$item['rag_id']] = $item;
+                    }
+                }
+
+                foreach ($ragIds as $rid) {
+                    $rid = trim((string) $rid);
+                    if ($rid === '') {
+                        continue;
+                    }
+                    if (!isset($kbById[$rid])) {
+                        return "Knowledge Base '{$rid}' was not found on the selected Bolna account. Please refresh the Knowledge Base list and select or upload a PDF for this account.";
+                    }
+                    $status = strtolower((string) ($kbById[$rid]['status'] ?? ''));
+                    if (in_array($status, ['processing', 'queued', 'pending'], true)) {
+                        return "Knowledge Base '{$rid}' is still processing on Bolna AI. Please wait until it finishes before saving the agent.";
+                    }
+                    if ($status === 'error' || $status === 'failed') {
+                        return "Knowledge Base '{$rid}' failed processing on Bolna AI (status: {$status}). Please re-upload the PDF.";
+                    }
+                }
+            }
+        }
+
+        // Also verify individual KB endpoint (GET /knowledgebase/{rag_id}) per Bolna docs
+        foreach ($ragIds as $rid) {
+            $rid = trim((string) $rid);
+            if ($rid === '') {
+                continue;
+            }
+            $chOne = curl_init(rtrim($bolnaCfg['base_url'], '/') . '/knowledgebase/' . rawurlencode($rid));
+            curl_setopt_array($chOne, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $bolnaCfg['api_key']],
+                CURLOPT_TIMEOUT        => 10,
+                CURLOPT_SSL_VERIFYPEER => false,
+            ]);
+            $oneRes  = curl_exec($chOne);
+            $oneCode = curl_getinfo($chOne, CURLINFO_HTTP_CODE);
+            curl_close($chOne);
+
+            log_message('info', "validateRagIdsForConfig GET /knowledgebase/{$rid} => HTTP {$oneCode}, body=" . mb_substr((string)$oneRes, 0, 300));
+
+            if ($oneCode === 404) {
+                return "Knowledge Base '{$rid}' returned 404 on Bolna AI (not found / deleted on Bolna). Please upload the PDF again.";
+            }
+            if ($oneCode === 200 && $oneRes) {
+                $oneData = json_decode($oneRes, true);
+                $oneStatus = strtolower((string) ($oneData['status'] ?? ''));
+                if (in_array($oneStatus, ['processing', 'queued', 'pending'], true)) {
+                    return "Knowledge Base '{$rid}' is still processing on Bolna AI. Please wait until it finishes before saving the agent.";
+                }
+                if ($oneStatus === 'error' || $oneStatus === 'failed') {
+                    return "Knowledge Base '{$rid}' failed processing on Bolna AI (status: {$oneStatus}). Please re-upload the PDF.";
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolve stored RAG IDs to Bolna vector_ids for agent payloads.
+     *
+     * Bolna KB objects expose TWO different IDs (see GET /knowledgebase/all):
+     *   - rag_id    : document ID shown in the portal UI / stored in pitch_agents.rag_ids
+     *   - vector_id : LanceDB vector-store ID that POST /v2/agent expects in
+     *                 rag_config.vector_store.provider_config.vector_ids
+     * Sending rag_id there makes Bolna return 400 "Knowledge base <rag_id> not found"
+     * even though the KB exists and is processed. Imported agents expose vector_ids
+     * directly, so this resolver accepts either form and maps rag_id -> vector_id
+     * via the KB list of the target account. IDs not present in the list are passed
+     * through unchanged (they may already be vector_ids of an imported agent).
+     */
+    private function resolveVectorIdsForConfig(array $bolnaCfg, array $ragIds): array
+    {
+        $clean = [];
+        foreach ($ragIds as $rid) {
+            $rid = trim((string) $rid);
+            if ($rid !== '') {
+                $clean[] = $rid;
+            }
+        }
+        if (empty($clean) || empty($bolnaCfg['api_key'])) {
+            return $clean;
+        }
+
+        $ch = curl_init(rtrim($bolnaCfg['base_url'], '/') . '/knowledgebase/all');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $bolnaCfg['api_key']],
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_SSL_VERIFYPEER => false,
+        ]);
+        $res  = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($code !== 200 || !$res) {
+            return $clean; // unreachable listing: don't invent IDs, let Bolna decide
+        }
+
+        $decoded = json_decode($res, true);
+        $list    = is_array($decoded) ? ($decoded['data'] ?? $decoded['knowledgebases'] ?? $decoded) : null;
+        if (!is_array($list)) {
+            return $clean;
+        }
+
+        $vectorByRagId = [];
+        $knownVectorIds = [];
+        foreach ($list as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            if (!empty($item['rag_id']) && !empty($item['vector_id'])) {
+                $vectorByRagId[$item['rag_id']] = $item['vector_id'];
+            }
+            if (!empty($item['vector_id'])) {
+                $knownVectorIds[$item['vector_id']] = true;
+            }
+        }
+
+        $resolved = [];
+        foreach ($clean as $rid) {
+            if (isset($vectorByRagId[$rid])) {
+                $resolved[] = $vectorByRagId[$rid];
+            } elseif (isset($knownVectorIds[$rid])) {
+                $resolved[] = $rid; // already a vector_id (imported agent)
+            } else {
+                $resolved[] = $rid; // unknown: pass through, Bolna will 400 clearly
+            }
+        }
+
+        $resolved = array_values(array_unique($resolved));
+        if ($resolved !== $clean) {
+            log_message('info', 'resolveVectorIdsForConfig: ' . json_encode($clean) . ' -> ' . json_encode($resolved));
+        }
+
+        return $resolved;
+    }
+
+    /**
      * Try Bolna API with primary config, fallback to other active accounts on token/rate errors (429/402).
+     * When $allowFallback is false (e.g. account-scoped RAG vector_ids are attached), only the primary
+     * resolved account is attempted so we never send Account A's KB IDs to Account B.
      * Returns ['code', 'body', 'decoded', 'account_id', 'api_key', 'base_url']
      */
-    private function bolnaApiCallWithFallback(string $method, string $endpoint, ?array $payload, ?int $primaryAccountId = null): array
+    private function bolnaApiCallWithFallback(string $method, string $endpoint, ?array $payload, ?int $primaryAccountId = null, bool $allowFallback = true): array
     {
         $db = $this->db();
 
@@ -112,6 +286,33 @@ class AgentsController extends ApiController
                 'base_url' => rtrim(env('bolna.baseUrl', 'https://api.bolna.ai'), '/'),
                 'label'    => 'ENV',
             ]);
+        }
+
+        // Fallback to config.json via resolveConfig when DB accounts are empty
+        if (empty($ordered)) {
+            $resolved = BolnaAccountsController::resolveConfig($primaryAccountId);
+            if (!empty($resolved['api_key'])) {
+                $ordered[] = [
+                    'id'       => 0,
+                    'api_key'  => $resolved['api_key'],
+                    'base_url' => $resolved['base_url'],
+                    'label'    => 'config.json',
+                ];
+            }
+        }
+
+        // When fallback is disabled (e.g. account-scoped RAG IDs), strictly use the exact
+        // config resolved by getBolnaConfig($primaryAccountId) so KB checks and agent creation match 100%.
+        if (!$allowFallback) {
+            $exactCfg = $this->getBolnaConfig($primaryAccountId);
+            if (!empty($exactCfg['api_key'])) {
+                $ordered = [[
+                    'id'       => $primaryAccountId ?? 0,
+                    'api_key'  => $exactCfg['api_key'],
+                    'base_url' => $exactCfg['base_url'],
+                    'label'    => $primaryAccountId ? "account#{$primaryAccountId}" : 'resolved',
+                ]];
+            }
         }
 
         foreach ($ordered as $acct) {
@@ -402,11 +603,23 @@ class AgentsController extends ApiController
             }
         }
 
+        $targetAccountId = array_key_exists('bolna_account_id', $updateFields)
+            ? $updateFields['bolna_account_id']
+            : ($agent->bolna_account_id ? (int)$agent->bolna_account_id : null);
+
+        // Pre-validate explicit RAG IDs against the target Bolna account before persisting
+        if (array_key_exists('rag_ids', $b) && !empty($b['rag_ids']) && is_array($b['rag_ids'])) {
+            $preCfg = $this->getBolnaConfig($targetAccountId);
+            if ($kbErr = $this->validateRagIdsForConfig($preCfg, array_values($b['rag_ids']))) {
+                return $this->respond(['success' => false, 'error' => $kbErr], 422);
+            }
+        }
+
         $db->table('pitch_agents')->where('id', (int) $id)->update($updateFields);
 
         // Sync prompt + optional RAG attachment + call transfer + welcome message delay to Bolna
         if (isset($b['system_prompt']) || isset($b['knowledge_base']) || isset($b['call_end_prompt']) || isset($b['llm_model']) || isset($b['welcome_message']) || array_key_exists('welcome_message_delay', $b) || isset($b['extraction_config']) || array_key_exists('rag_ids', $b) || array_key_exists('call_transfer_config', $b) || isset($b['temperature']) || isset($b['max_tokens'])) {
-            $bolnaCfg = $this->getBolnaConfig($agent->bolna_account_id ? (int)$agent->bolna_account_id : null);
+            $bolnaCfg = $this->getBolnaConfig($targetAccountId);
             if (!empty($bolnaCfg['api_key']) && !empty($agent->bolna_agent_id)) {
                 $prompt = $updateFields['system_prompt'] ?? $b['system_prompt'] ?? $agent->system_prompt;
                 $prompt = str_replace('آدرش بات چیت کا سٹیک ادھارن', 'आदर्श बातचीत का सटीक उदाहरण', $prompt);
@@ -519,7 +732,8 @@ class AgentsController extends ApiController
                             'vector_store' => [
                                 'provider'        => 'LanceDB',
                                 'provider_config' => [
-                                    'vector_ids' => array_values($resolvedRagIds),
+                                    // Stored rag_ids must be resolved to vector_ids for Bolna
+                                    'vector_ids' => $this->resolveVectorIdsForConfig($bolnaCfg, $resolvedRagIds),
                                 ],
                             ],
                         ];
@@ -586,8 +800,8 @@ class AgentsController extends ApiController
                     $putPayload['agent_config']['tasks'][0]['task_config']['call_cancellation_prompt'] = $effectiveCallEnd;
                     $welcomeDelayToUse = isset($updateFields['welcome_message_delay']) ? (int)$updateFields['welcome_message_delay'] : (int)($agent->welcome_message_delay ?? 0);
                     $putPayload['agent_config']['tasks'][0]['task_config']['welcome_message_delay'] = $welcomeDelayToUse;
-                    // Use fallback-enabled API call for PUT update
-                    $this->bolnaApiCallWithFallback('PUT', '/v2/agent/' . $agent->bolna_agent_id, $putPayload, $agent->bolna_account_id ? (int)$agent->bolna_account_id : null);
+                    // Use fallback-enabled API call for PUT update (disable cross-account fallback when RAG IDs are attached)
+                    $this->bolnaApiCallWithFallback('PUT', '/v2/agent/' . $agent->bolna_agent_id, $putPayload, $targetAccountId, empty($resolvedRagIds));
                 } else {
                     // Fallback: simple PUT for prompt only
                     $patchPayload = [
@@ -598,7 +812,7 @@ class AgentsController extends ApiController
                         ],
                         'single_prompt_ui' => true,
                     ];
-                    $this->bolnaApiCallWithFallback('PUT', '/v2/agent/' . $agent->bolna_agent_id, $patchPayload, $agent->bolna_account_id ? (int)$agent->bolna_account_id : null);
+                    $this->bolnaApiCallWithFallback('PUT', '/v2/agent/' . $agent->bolna_agent_id, $patchPayload, $targetAccountId);
                 }
             }
         }
@@ -607,7 +821,7 @@ class AgentsController extends ApiController
         if (isset($b['extraction_config']) && !empty($agent->bolna_agent_id)) {
             $extData = is_array($b['extraction_config']) ? $b['extraction_config'] : json_decode((string)$b['extraction_config'], true);
             if (is_array($extData)) {
-                $bolnaCfg = $this->getBolnaConfig($agent->bolna_account_id ? (int)$agent->bolna_account_id : null);
+                $bolnaCfg = $this->getBolnaConfig($targetAccountId);
                 if (!empty($bolnaCfg['api_key'])) {
                     $updateCallEnd = $effectiveCallEnd ?? $agent->call_end_prompt ?? '';
                     $updatePrompts = [
@@ -712,6 +926,12 @@ class AgentsController extends ApiController
             return $this->respond(['success' => false, 'error' => 'Bolna API key is not configured in backend'], 500);
         }
 
+        if (!empty($ragIds)) {
+            if ($kbErr = $this->validateRagIdsForConfig($bolnaCfg, $ragIds)) {
+                return $this->respond(['success' => false, 'error' => $kbErr], 422);
+            }
+        }
+
         // Assemble full system prompt with Knowledge Base
         $fullPrompt = $prompt;
         if ($kb !== '') {
@@ -745,7 +965,8 @@ class AgentsController extends ApiController
                 'vector_store' => [
                     'provider'        => 'LanceDB',
                     'provider_config' => [
-                        'vector_ids' => array_values($ragIds),
+                        // Bolna expects vector_id here, NOT rag_id (rag_id gives 400 "not found")
+                        'vector_ids' => $this->resolveVectorIdsForConfig($bolnaCfg, $ragIds),
                     ],
                 ],
             ];
@@ -858,8 +1079,8 @@ class AgentsController extends ApiController
 
         log_message('info', "CREATE agent: fullPrompt=" . mb_substr($fullPrompt, 0, 200) . " | callEndPrompt=" . mb_substr($callEndPrompt, 0, 100) . " | ragIds=" . json_encode($ragIds));
 
-        // Call Bolna API V2 — with auto-fallback to other accounts on 429/402
-        $apiResult = $this->bolnaApiCallWithFallback('POST', '/v2/agent', $bolnaPayload, $bolnaAccountId);
+        // Call Bolna API V2 — disable cross-account fallback when account-scoped RAG IDs are attached
+        $apiResult = $this->bolnaApiCallWithFallback('POST', '/v2/agent', $bolnaPayload, $bolnaAccountId, empty($ragIds));
         $httpCode     = $apiResult['code'];
         $responseBody = $apiResult['body'];
         $decoded      = $apiResult['decoded'];
@@ -1601,16 +1822,19 @@ class AgentsController extends ApiController
         $temperature = $isReasoning ? 1.0 : (float) $rawTemp;
         $maxTokens   = max(50, min(4096, (int) $rawMaxTok));
 
-        // Extract RAG config → rag_ids (Bolna vector_ids UUIDs)
+        // Extract RAG config → rag_ids (store rag_id, the KB document ID shown in the UI)
         $ragConfig  = $llmCfg['rag_config'] ?? [];
         // Support both rag_ids (old) and vector_store.provider_config.vector_ids (new Bolna format)
         $ragIds     = $ragConfig['rag_ids']
             ?? $ragConfig['vector_store']['provider_config']['vector_ids']
             ?? [];
-        $ragIdsJson = !empty($ragIds) ? json_encode(array_values($ragIds)) : null;
+        $ragIds     = is_array($ragIds) ? array_values($ragIds) : [];
+        $ragIdsJson = null;
 
-        // Fetch KB file names for each rag_id
-        $kbNames = [];
+        // Fetch KB file names for each rag_id, and map vector_id -> rag_id so the
+        // portal stores the document ID (matching what the KB list / Edit UI uses).
+        $kbNames    = [];
+        $ragByVector = [];
         if (!empty($ragIds)) {
             $chKb = curl_init($baseUrl . '/knowledgebase/all');
             curl_setopt_array($chKb, [
@@ -1625,10 +1849,23 @@ class AgentsController extends ApiController
 
             if ($kbCode === 200) {
                 $allKbs = json_decode($kbRaw, true) ?: [];
+                $allKbs = is_array($allKbs) ? ($allKbs['data'] ?? $allKbs['knowledgebases'] ?? $allKbs) : [];
                 $kbMap  = [];
                 foreach ($allKbs as $kb) {
+                    if (!is_array($kb)) {
+                        continue;
+                    }
                     $kbMap[$kb['rag_id']] = $kb['file_name'] ?? $kb['source'] ?? $kb['rag_id'];
+                    if (!empty($kb['vector_id']) && !empty($kb['rag_id'])) {
+                        $ragByVector[$kb['vector_id']] = $kb['rag_id'];
+                    }
                 }
+                foreach ($ragIds as $i => $rid) {
+                    if (isset($ragByVector[$rid])) {
+                        $ragIds[$i] = $ragByVector[$rid];
+                    }
+                }
+                $ragIds = array_values(array_unique($ragIds));
                 foreach ($ragIds as $rid) {
                     if (!empty($kbMap[$rid])) {
                         $kbNames[] = $kbMap[$rid];
@@ -1636,6 +1873,7 @@ class AgentsController extends ApiController
                 }
             }
         }
+        $ragIdsJson = !empty($ragIds) ? json_encode($ragIds) : null;
         $kbText = implode(', ', $kbNames);
 
         // Extract call_transfer_config if present in api_tools

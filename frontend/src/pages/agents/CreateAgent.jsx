@@ -854,7 +854,12 @@ export default function CreateAgent() {
               <SearchableSelect
                 options={accountOptions}
                 value={selectedAccountId}
-                onChange={val => { setSelectedAccountId(val); loadKnowledgebases(val) }}
+                onChange={val => {
+                  setSelectedAccountId(val)
+                  setSelectedRagIds([])
+                  setPdfMsg(null)
+                  loadKnowledgebases(val)
+                }}
                 placeholder={loadingAccounts ? "Loading accounts..." : "-- Select Bolna Account --"}
               />
             </div>
@@ -1434,11 +1439,12 @@ export default function CreateAgent() {
                   {selectedRagIds.map(ragId => {
                     const matched = ragKbs.find(k => k.rag_id === ragId)
                     const label = matched?.file_name || `KB (${ragId.slice(0, 10)}...)`
+                    const missingInAcct = !loadingKbs && !matched
                     return (
                       <span key={ragId}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#fff', border: '1px solid #93c5fd', borderRadius: '6px', padding: '4px 8px', fontSize: '12px', fontWeight: 700, color: '#1e3a8a', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                        <FileText size={12} style={{ color: '#2563eb' }} />
-                        <span>{label}</span>
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: missingInAcct ? '#fef2f2' : '#fff', border: `1px solid ${missingInAcct ? '#fca5a5' : '#93c5fd'}`, borderRadius: '6px', padding: '4px 8px', fontSize: '12px', fontWeight: 700, color: missingInAcct ? '#991b1b' : '#1e3a8a', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+                        <FileText size={12} style={{ color: missingInAcct ? '#dc2626' : '#2563eb' }} />
+                        <span>{label}{missingInAcct ? ' (Not in this account)' : ''}</span>
                         <code style={{ fontSize: '10px', color: '#64748b', background: '#f1f5f9', padding: '1px 4px', borderRadius: '3px' }}>
                           {ragId.slice(0, 8)}...
                         </code>

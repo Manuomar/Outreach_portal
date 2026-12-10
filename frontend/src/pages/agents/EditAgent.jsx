@@ -913,7 +913,12 @@ export default function EditAgent() {
             <div>
               <label style={labelStyle}>Bolna Account (API Key Source)</label>
               <SearchableSelect options={accountOptions} value={selectedAccountId}
-                onChange={val => { setSelectedAccountId(val); loadKnowledgebases(val) }} placeholder="Select Bolna Account..." />
+                onChange={val => {
+                  setSelectedAccountId(val)
+                  setSelectedRagIds([])
+                  setPdfMsg(null)
+                  loadKnowledgebases(val)
+                }} placeholder="Select Bolna Account..." />
             </div>
           </div>
         </div>
